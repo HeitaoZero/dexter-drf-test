@@ -13,10 +13,14 @@ class StudentSerializer(serializers.Serializer):
         return Student.objects.create(**validated_data)
 
     def update(self, instance, validated_data):
-        instance.name = validated_data.get("name", instance.name)
-        instance.age = validated_data.get("age", instance.age)
-        instance.city = validated_data.get("city", instance.city)
-        instance.school = validated_data.get("school", instance.school)
+        # instance.name = validated_data.get("name", instance.name)
+        # instance.age = validated_data.get("age", instance.age)
+        # instance.city = validated_data.get("city", instance.city)
+        # instance.school = validated_data.get("school", instance.school)
+
+        # 批量修改
+        for (key, value) in validated_data.items():
+            setattr(instance, key, value)
         instance.save()
         return instance
 
