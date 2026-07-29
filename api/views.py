@@ -1,0 +1,92 @@
+from django.shortcuts import render, HttpResponse
+
+# Create yofromur views here.
+from django.views import View
+from rest_framework.views import APIView, get_view_name
+from rest_framework.response import Response
+from rest_framework.status import HTTP_201_CREATED
+
+from api.serializer import StudentSerializer
+from api.models import Student
+
+
+class DemoView(APIView):
+    def get(self, request):
+        print(get_view_name(self))
+        print(request.method)
+        # print(request.META)
+        return Response(
+            data=["ok--get--demo", [1, 2, 3], {"name": "Dexter", "age": 18}],
+            status=203,  # 状态码
+            # status=HTTP_201_CREATED,
+            headers={"name": "zhangsan"},
+        )  # Response("ok--get--demo") ok--get--demo数据放入相应体中
+
+    def post(self, request):
+        print(get_view_name(self))
+        print(request.method)
+        print(request.data)
+        print(request.GET is request.query_params)
+        # request.GET 本质就是 request.query_params 为了迎合REST风格
+        # request_request 原来老的request
+        return HttpResponse("ok--post--demo")
+
+
+class StudentView(APIView):
+    # http://127.0.0.1:8000/api/v1/students/
+    def get(self, request):
+        # 1 获取所有数据
+        students = Student.objects.all()
+        # 2 序列化 ---> drf提供的序列化类来完成 ---> 实例化得到对象时，需要传参数
+        serializer = StudentSerializer(
+            instance=students, many=True
+        )  # many=True 多个数据
+        # students = Student.objects.filter(name="Dexter")
+        # students = Student.objects.filter(name__contains="Dexter")
+        # students = Student.objects.filter(name__icontains="Dexter")
+        # students = Student.objects.filter(name__startswith="Dexter")
+        # 3 返回响应
+        return Response(data=serializer.data)
+
+    def post(self, request):
+        # 1 获取数据
+        data = request.data
+        # 2 序列化类实例化得到对象
+        serializer = StudentSerializer(data=data)
+        # 3 数据校验
+        if serializer.is_valid():
+            # 4 保存---》不知道要保存在哪个表中---》所以一定要在序列化类中重写create 方法
+            # serializer.save 如果是新增，会触发serializer.create方法的执行
+            serializer.save()
+            # 5 返回给前端新增对象 和状态码
+            return Response(data=serializer.data, status=HTTP_201_CREATED)
+        else:
+            #  返回错误信息
+            return Response(data=serializer.errors)  # 5 返回给前端错误信息
+
+
+class StudentDetailView(APIView):
+    # http://127.0.0.1:8000/api/v1/students/1/
+    def get(self, request, pk):
+        # 1 获取单个数据
+        student = Student.objects.get(pk=pk)
+        # 2 获取单个数据进行序列化
+        serializer = StudentSerializer(instance=student)
+        # 3 返回响应
+        return Response(data=serializer.data)
+
+    def put(self, request, pk):
+        # 1 获取数据
+        data = request.data
+        # 2 获取对象
+        student = Student.objects.get(pk=pk)
+        # 3 创建序列化类对象
+        serializer = StudentSerializer(instance=student, data=data)
+        # 4 数据校验
+        if serializer.is_valid():
+            # 5 保存
+            serializer.save()
+            return Response(data=serializer.data)
+        else:
+            # 6 返回错误信息
+            return Response(data=serializer.errors)
