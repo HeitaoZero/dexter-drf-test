@@ -1,10 +1,10 @@
-from django.shortcuts import render, HttpResponse
+from django.shortcuts import get_object_or_404, render, HttpResponse
 
 # Create yofromur views here.
 from django.views import View
 from rest_framework.views import APIView, get_view_name
 from rest_framework.response import Response
-from rest_framework.status import HTTP_201_CREATED
+from rest_framework.status import HTTP_201_CREATED, HTTP_204_NO_CONTENT
 
 from api.serializer import StudentSerializer
 from api.models import Student
@@ -90,3 +90,35 @@ class StudentDetailView(APIView):
         else:
             # 6 返回错误信息
             return Response(data=serializer.errors)
+
+    def delete(self, request, pk):
+        # student = Student.objects.get(pk=pk)
+        student = get_object_or_404(Student, pk=pk)
+        student.delete()
+        return Response(status=HTTP_204_NO_CONTENT)
+
+
+# ----------------作业----------------
+import json
+
+
+def wrapper(func):
+    def inner(*args, **kwargs):
+        request = args[0]
+        try:
+            # 只有是json格式编码才能转成功
+            request.data = json.loads(request.body)
+        except Exception as e:
+            return HttpResponse("请使用json格式编码", e)
+        print("开始执行")
+        res = func(*args, **kwargs)
+        print("结束执行")
+        return res
+
+    return inner
+
+
+@wrapper
+def index(request):
+    print(request.data)
+    return HttpResponse("ok")

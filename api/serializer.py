@@ -19,7 +19,7 @@ class StudentSerializer(serializers.Serializer):
         # instance.school = validated_data.get("school", instance.school)
 
         # 批量修改
-        for (key, value) in validated_data.items():
+        for key, value in validated_data.items():
             setattr(instance, key, value)
         instance.save()
         return instance
@@ -60,3 +60,26 @@ class StudentSerializer(serializers.Serializer):
 
 # read_only 只读 表明该字段仅应用于序列化输出
 # write_only 只写 表明该字段仅应用于序列化输入
+
+
+# 序列化
+# 1 写一个类，继承serializers.Serializer
+# 2 在类中写字段，一个字段一个对象
+# age=serializers.IntegerField()
+# 3 在视图类views.py.实例化得到对象
+#  对象=Serializer(instance=qs对象/单个对象,many=True/False)
+#  对象.data 字典(many=false)或列表(many=True)
+
+# 反序列化
+# 1 写一个类，继承serializers.Serializer
+# 2 在类中写字段，一个字段一个对象
+# age=serializers.IntegerField()
+# 3 在视图类views.py.实例化得到对象
+#  对象=Serializer(data=request.data) # 新增，没有instance对象
+#  对象=Serializer(instance=qs对象/单个对象,data=request.data) # 修改，有instance对象
+# 4 校验数据
+#  对象.is_valid() 是否合法
+#  对象.errors 错误信息
+#  对象.validated_data 字段合法后的数据
+# 5 校验通过，就调用save--->触发序列化类得到create或update
+#  对象.save() 保存数据
