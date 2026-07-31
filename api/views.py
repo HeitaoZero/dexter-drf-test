@@ -4,10 +4,17 @@ from django.shortcuts import get_object_or_404, render, HttpResponse
 from django.views import View
 from rest_framework.views import APIView, get_view_name
 from rest_framework.response import Response
-from rest_framework.status import HTTP_201_CREATED, HTTP_204_NO_CONTENT
+from rest_framework.status import (
+    HTTP_201_CREATED,
+    HTTP_204_NO_CONTENT,
+    HTTP_400_BAD_REQUEST,
+    HTTP_200_OK,
+    HTTP_404_NOT_FOUND,
+    HTTP_500_INTERNAL_SERVER_ERROR
+)
 
-from api.serializer import StudentSerializer
-from api.models import Student
+from api.serializer import *
+from api.models import *
 
 
 class DemoView(APIView):
@@ -120,5 +127,38 @@ def wrapper(func):
 
 @wrapper
 def index(request):
-    print(request.data)
     return HttpResponse("ok")
+
+
+#  序列化之定制返回格式 一对多关系
+class BookDetailView(APIView):
+    def get(self, request, pk):
+        book = Book.objects.get(pk=pk)
+        serializer = BookSerializer(instance=book)
+        return Response(data=serializer.data)
+
+    def put(self, request, pk):
+        print(request.data)
+        book = Book.objects.get(pk=pk)
+        serializer = BookSerializer(instance=book, data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(status=HTTP_200_OK)
+        else:
+            return Response(data=serializer.errors)
+
+
+class BookListView(APIView):
+
+    # def get(self, request):
+    #     books = Book.objects.all()
+    #     serializer = BookSerializer(instance=books, many=True)
+    #     return Response(data=serializer.data)
+
+    def post(self, request):
+        serializer = BookSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(status=HTTP_201_CREATED)
+        else:
+            return Response(data=serializer.errors, status=HTTP_400_BAD_REQUEST)
