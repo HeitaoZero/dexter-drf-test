@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>暗夜之境</title>
+    <style>
+        /* ===== 全局重置 & 基础 ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            min-height: 100vh;
+            background: #000000;
+            font-family: 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+            overflow: hidden;
+            /* 禁止滚动，全屏沉浸 */
+            touch-action: none;
+            /* 移动端防止手势滚动 */
+        }
+
+        /* ===== 画布容器 ===== */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        #particle-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: #000000;
+        }
+
+        /* ===== 前景内容层 ===== */
+        .content {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+            /* 让鼠标/触摸事件穿透，但内部可交互元素需恢复 */
+            user-select: none;
+        }
+
+        /* 主标题 —— 渐变文字 + 发光 */
+        .main-title {
+            font-size: clamp(2.4rem, 12vw, 5.6rem);
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            background: linear-gradient(135deg, #ffffff 0%, #aaaaaa 50%, #ffffff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 40px rgba(255, 255, 255, 0.15), 0 0 80px rgba(255, 255, 255, 0.05);
+            animation: titlePulse 4s ease-in-out infinite alternate;
+            margin-bottom: 0.2em;
+            pointer-events: none;
+        }
+
+        @keyframes titlePulse {
+            0% {
+                text-shadow: 0 0 30px rgba(255, 255, 255, 0.10), 0 0 60px rgba(255, 255, 255, 0.03);
+                transform: scale(1);
+            }
+            100% {
+                text-shadow: 0 0 60px rgba(255, 255, 255, 0.25), 0 0 120px rgba(255, 255, 255, 0.08);
+                transform: scale(1.02);
+            }
+        }
+
+        /* 副标题 —— 细体 + 呼吸光晕 */
+        .sub-title {
+            font-size: clamp(0.9rem, 3vw, 1.4rem);
+            font-weight: 300;
+            color: rgba(255, 255, 255, 0.5);
+            letter-spacing: 0.4em;
+            text-transform: uppercase;
+            pointer-events: none;
+            animation: subFade 3s ease-in-out infinite alternate;
+            margin-bottom: 2.4em;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.05);
+        }
+
+        @keyframes subFade {
+            0% {
+                opacity: 0.4;
+                letter-spacing: 0.4em;
+            }
+            100% {
+                opacity: 0.9;
+                letter-spacing: 0.6em;
+            }
+        }
+
+        /* 底部装饰线 + 小字 */
+        .footer {
+            position: fixed;
+            bottom: 2.8rem;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            z-index: 3;
+            pointer-events: none;
+        }
+
+        .footer-line {
+            display: inline-block;
+            width: 2.4rem;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            margin-bottom: 0.8rem;
+            animation: lineBreath 3s ease-in-out infinite;
+        }
+
+        .footer-text {
+            font-size: 0.7rem;
+            font-weight: 300;
+            color: rgba(255, 255, 255, 0.15);
+            letter-spacing: 0.3em;
+            display: block;
+        }
+
+        @keyframes lineBreath {
+            0% {
+                opacity: 0.2;
+                width: 2.4rem;
+            }
+            50% {
+                opacity: 0.8;
+                width: 4rem;
+            }
+            100% {
+                opacity: 0.2;
+                width: 2.4rem;
+            }
+        }
+
+        /* ===== 可选：角落光晕装饰 (纯CSS) ===== */
+        .glow-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.3;
+            animation: orbFloat 12s ease-in-out infinite alternate;
+        }
+
+        .glow-orb--1 {
+            width: 40vw;
+            height: 40vw;
+            top: -10%;
+            right: -10%;
+            background: radial-gradient(circle, rgba(120, 80, 255, 0.25), transparent 70%);
+        }
+
+        .glow-orb--2 {
+            width: 50vw;
+            height: 50vw;
+            bottom: -20%;
+            left: -20%;
+            background: radial-gradient(circle, rgba(255, 80, 120, 0.15), transparent 70%);
+            animation-duration: 16s;
+            animation-delay: -4s;
+        }
+
+        @keyframes orbFloat {
+            0% {
+                transform: translate(0, 0) scale(1);
+            }
+            33% {
+                transform: translate(2%, -3%) scale(1.1);
+            }
+            66% {
+                transform: translate(-2%, 2%) scale(0.9);
+            }
+            100% {
+                transform: translate(1%, -1%) scale(1.05);
+            }
+        }
+
+        /* ===== 响应式微调 ===== */
+        @media (max-width: 480px) {
+            .footer {
+                bottom: 1.8rem;
+            }
+            .glow-orb--1 {
+                width: 60vw;
+                height: 60vw;
+            }
+            .glow-orb--2 {
+                width: 70vw;
+                height: 70vw;
+            }
+        }
+
+        /* ===== 加载/过渡（可选） ===== */
+        .loading-mask {
+            position: fixed;
+            inset: 0;
+            z-index: 999;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1.2s ease;
+            pointer-events: none;
+        }
+        .loading-mask.hide {
+            opacity: 0;
+        }
+        .loading-mask span {
+            color: rgba(255, 255, 255, 0.08);
+            font-size: 0.8rem;
+            letter-spacing: 0.4em;
+            animation: subFade 1.6s ease-in-out infinite alternate;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== 加载遮罩 ===== -->
+    <div class="loading-mask" id="loadingMask">
+        <span>· 加载中 ·</span>
+    </div>
+
+    <!-- ===== 光晕装饰 ===== -->
+    <div class="glow-orb glow-orb--1"></div>
+    <div class="glow-orb glow-orb--2"></div>
+
+    <!-- ===== Canvas 粒子背景 ===== -->
+    <div id="canvas-container">
+        <canvas id="particle-canvas"></canvas>
+    </div>
+
+    <!-- ===== 前景内容 ===== -->
+    <div class="content">
+        <h1 class="main-title">暗夜之境</h1>
+        <p class="sub-title">· 沉浸 · 静谧 · 无限 ·</p>
+    </div>
+
+    <!-- ===== 底部信息 ===== -->
+    <div class="footer">
+        <div class="footer-line"></div>
+        <span class="footer-text">✦ 深 邃 之 美 ✦</span>
+    </div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ============================================================
+            //  1. 粒子系统
+            // ============================================================
+            const canvas = document.getElementById('particle-canvas');
+            const ctx = canvas.getContext('2d');
+            let W, H;
+            let particles = [];
+            const PARTICLE_COUNT = 120;
+            const CONNECTION_DIST = 140;
+            const MOUSE_RADIUS = 180;
+
+            // 鼠标 / 触摸 坐标（归一化或实际）
+            let mouse = { x: null, y: null };
+
+            // ---------- 尺寸自适应 ----------
+            function resize() {
+                W = window.innerWidth;
+                H = window.innerHeight;
+                canvas.width = W;
+                canvas.height = H;
+                // 粒子位置根据新尺寸重新分布（保留比例）
+                if (particles.length > 0) {
+                    // 重新映射已有粒子位置
+                    for (let p of particles) {
+                        p.x = Math.random() * W;
+                        p.y = Math.random() * H;
+                    }
+                } else {
+                    initParticles();
+                }
+            }
+
+            // ---------- 粒子初始化 ----------
+            function initParticles() {
+                particles = [];
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    particles.push({
+                        x: Math.random() * W,
+                        y: Math.random() * H,
+                        vx: (Math.random() - 0.5) * 0.5,
+                        vy: (Math.random() - 0.5) * 0.5,
+                        radius: 1.2 + Math.random() * 1.8,
+                        // 每个粒子微弱的相位偏移
+                        phase: Math.random() * Math.PI * 2,
+                    });
+                }
+            }
+
+            // ---------- 更新粒子位置 ----------
+            function updateParticles() {
+                for (let p of particles) {
+                    // 随机游走 + 轻微漂移
+                    p.vx += (Math.random() - 0.5) * 0.04;
+                    p.vy += (Math.random() - 0.5) * 0.04;
+                    // 阻尼
+                    p.vx *= 0.995;
+                    p.vy *= 0.995;
+                    // 限速
+                    const maxSpeed = 0.8;
+                    let sp = Math.hypot(p.vx, p.vy);
+                    if (sp > maxSpeed) {
+                        p.vx = (p.vx / sp) * maxSpeed;
+                        p.vy = (p.vy / sp) * maxSpeed;
+                    }
+
+                    p.x += p.vx;
+                    p.y += p.vy;
+
+                    // 边界反弹（柔和）
+                    if (p.x < 0) { p.x = 0;
+                        p.vx *= -0.5; }
+                    if (p.x > W) { p.x = W;
+                        p.vx *= -0.5; }
+                    if (p.y < 0) { p.y = 0;
+                        p.vy *= -0.5; }
+                    if (p.y > H) { p.y = H;
+                        p.vy *= -0.5; }
+                }
+            }
+
+            // ---------- 绘制 ----------
+            function draw() {
+                ctx.clearRect(0, 0, W, H);
+
+                // ---- 1. 绘制连线 ----
+                // 为了性能，使用双层循环（粒子数不多，OK）
+                for (let i = 0; i < particles.length; i++) {
+                    for (let j = i + 1; j < particles.length; j++) {
+                        const a = particles[i];
+                        const b = particles[j];
+                        const dx = a.x - b.x;
+                        const dy = a.y - b.y;
+                        const dist = Math.hypot(dx, dy);
+
+                        // 基础距离阈值
+                        let maxDist = CONNECTION_DIST;
+
+                        // 如果鼠标在附近，扩展连接范围
+                        if (mouse.x !== null && mouse.y !== null) {
+                            const mx = mouse.x;
+                            const my = mouse.y;
+                            const da = Math.hypot(a.x - mx, a.y - my);
+                            const db = Math.hypot(b.x - mx, b.y - my);
+                            // 如果任一粒子在鼠标影响范围内，增加连接距离
+                            if (da < MOUSE_RADIUS || db < MOUSE_RADIUS) {
+                                // 根据距离动态扩展
+                                const influence = Math.max(0, 1 - Math.min(da, db) / MOUSE_RADIUS);
+                                maxDist = CONNECTION_DIST + influence * 120;
+                            }
+                        }
+
+                        if (dist < maxDist) {
+                            // 透明度根据距离衰减
+                            const alpha = 0.12 * (1 - dist / maxDist);
+                            // 微弱的颜色变化：根据距离和位置偏蓝紫
+                            const hue = 220 + (a.x / W) * 40 - 20;
+                            ctx.beginPath();
+                            ctx.moveTo(a.x, a.y);
+                            ctx.lineTo(b.x, b.y);
+                            ctx.strokeStyle = `rgba(180, 190, 255, ${alpha})`;
+                            ctx.lineWidth = 0.6;
+                            ctx.stroke();
+                        }
+                    }
+                }
+
+                // ---- 2. 绘制粒子 ----
+                for (let p of particles) {
+                    // 中心亮，边缘柔和
+                    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius * 2.8);
+                    const brightness = 0.5 + 0.5 * Math.sin(Date.now() * 0.001 + p.phase);
+                    const alpha = 0.4 + 0.6 * brightness;
+                    grad.addColorStop(0, `rgba(255, 255, 255, ${alpha * 0.9})`);
+                    grad.addColorStop(0.4, `rgba(200, 210, 255, ${alpha * 0.5})`);
+                    grad.addColorStop(1, `rgba(180, 190, 255, 0)`);
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius * 2.8, 0, Math.PI * 2);
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+
+                    // 核心小点
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius * 0.5, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${0.3 + 0.5 * brightness})`;
+                    ctx.fill();
+                }
+
+                // ---- 3. 鼠标/触摸 光晕 ----
+                if (mouse.x !== null && mouse.y !== null) {
+                    const grad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, MOUSE_RADIUS);
+                    grad.addColorStop(0, 'rgba(255, 255, 255, 0.04)');
+                    grad.addColorStop(0.5, 'rgba(180, 160, 255, 0.02)');
+                    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.beginPath();
+                    ctx.arc(mouse.x, mouse.y, MOUSE_RADIUS, 0, Math.PI * 2);
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+                }
+            }
+
+            // ---------- 动画循环 ----------
+            function animate() {
+                updateParticles();
+                draw();
+                requestAnimationFrame(animate);
+            }
+
+            // ============================================================
+            //  2. 事件监听：鼠标 / 触摸
+            // ============================================================
+            function onMove(x, y) {
+                // 直接使用 canvas 坐标
+                mouse.x = x;
+                mouse.y = y;
+            }
+
+            function onLeave() {
+                mouse.x = null;
+                mouse.y = null;
+            }
+
+            // 鼠标
+            window.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                onMove(
+                    (e.clientX - rect.left) * scaleX,
+                    (e.clientY - rect.top) * scaleY
+                );
+            });
+            window.addEventListener('mouseleave', onLeave);
+
+            // 触摸
+            window.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                const touch = e.touches[0];
+                if (!touch) return;
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                onMove(
+                    (touch.clientX - rect.left) * scaleX,
+                    (touch.clientY - rect.top) * scaleY
+                );
+            }, { passive: false });
+
+            window.addEventListener('touchend', () => {
+                onLeave();
+            });
+            window.addEventListener('touchcancel', onLeave);
+
+            // ============================================================
+            //  3. 窗口自适应 & 启动
+            // ============================================================
+            window.addEventListener('resize', () => {
+                resize();
+            });
+
+            // 初始化
+            resize();
+            initParticles();
+
+            // 隐藏加载遮罩
+            setTimeout(() => {
+                document.getElementById('loadingMask').classList.add('hide');
+            }, 400);
+
+            // 启动动画
+            animate();
+
+            // 额外：如果用户点击/触摸页面，微弱的反馈（仅仅为了增加互动感）
+            document.addEventListener('click', () => {
+                // 可忽略，只是为了让浏览器感知交互
+            });
+
+            console.log('✦ 暗夜之境 · 粒子系统已启动 ✦');
+
+        })();
+    </script>
+
+</body>
+</html>

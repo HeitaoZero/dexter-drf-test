@@ -10,7 +10,7 @@ from rest_framework.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_200_OK,
     HTTP_404_NOT_FOUND,
-    HTTP_500_INTERNAL_SERVER_ERROR
+    HTTP_500_INTERNAL_SERVER_ERROR,
 )
 
 from api.serializer import *
@@ -39,8 +39,13 @@ class DemoView(APIView):
         return HttpResponse("ok--post--demo")
 
 
+from rest_framework.renderers import JSONRenderer, BrowsableAPIRenderer, StaticHTMLRenderer
+
+
 class StudentView(APIView):
     # http://127.0.0.1:8000/api/v1/students/
+    renderer_classes = [BrowsableAPIRenderer,JSONRenderer]
+
     def get(self, request):
         # 1 获取所有数据
         students = Student.objects.all()
@@ -162,3 +167,35 @@ class BookListView(APIView):
             return Response(status=HTTP_201_CREATED)
         else:
             return Response(data=serializer.errors, status=HTTP_400_BAD_REQUEST)
+
+
+# 写一个文件上传接口
+from rest_framework.parsers import MultiPartParser, JSONParser, FormParser
+
+
+class UploadFile(APIView):
+    # 只处理form-data格式的数据
+    parser_classes = [MultiPartParser]
+
+    def post(self, request):
+        # 这个接口只处理form-data格式的数据
+        # assert request.content_type == "multipart/form-data"
+        # 要求前端传的数据{name:"zdz",myfile:file}
+        # 1 获取数据
+        name = request.data.get("name")
+        # 2 获取文件
+        myfile = request.data.get("myfile")
+        # 3 数据存到数据库，文件保存到本地
+        print(name)
+        print(myfile)
+        assert myfile, "请上传文件"
+        with open(myfile.name, "wb") as f:
+            for line in myfile.chunks():
+                f.write(line)
+
+        # 4 返回结果给前端
+        return Response(data={"status": "ok"})
+
+
+# 方式二：全局配置--》所有接口都生效=====>settings.py
+# 使用的规则是： 先用类中找parser_classes，没有再找settings.py中的parser_classes
